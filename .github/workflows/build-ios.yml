@@ -1,0 +1,52 @@
+name: Build iOS IPA
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+    
+    - name: Select Xcode
+      run: sudo xcode-select --switch /Applications/Xcode.app/Contents/Developer
+    
+    - name: Create keychain
+      run: |
+        security create-keychain -p "" build.keychain
+        security default-keychain -s build.keychain
+        security unlock-keychain -p "" build.keychain
+    
+    - name: Build Archive
+      run: |
+        xcodebuild -scheme VRApp \
+          -configuration Release \
+          -derivedDataPath build \
+          -archivePath build/VRApp.xcarchive \
+          archive
+
+    - name: Export IPA
+      run: |
+        xcodebuild -exportArchive \
+          -archivePath build/VRApp.xcarchive \
+          -exportOptionsPlist ExportOptions.plist \
+          -exportPath ./ipa-output/
+
+    - name: Upload IPA
+      uses: actions/upload-artifact@v3
+      with:
+        name: VRApp.ipa
+        path: ipa-output/VRApp.ipa
+        retention-days: 30
+
+    - name: Print Build Info
+      run: |
+        echo "Build completed successfully!"
+        echo "IPA is available in the artifacts section"
